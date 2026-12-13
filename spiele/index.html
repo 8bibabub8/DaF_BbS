@@ -101,7 +101,7 @@ kbd { font-family: inherit; border: 1px solid var(--bar-line); border-bottom-wid
 /* Karten / Bilder */
 .card { background: var(--face); border: 4px solid var(--face-line); border-radius: 18px; color: #1D2420; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; }
 .card img { max-width: 80%; max-height: 80%; object-fit: contain; }
-.bigtext { font-family: var(--font-num); font-size: clamp(60px, 12vh, 160px); color: #1D2420; }
+.bigtext { font-family: var(--font-num); font-size: clamp(60px, 12vh, 160px); color: #1D2420; } .tcard { position: absolute; inset: 0; container-type: size; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2%; padding: 4%; box-sizing: border-box; text-align: center; } .tcard .te { font-size: 9vh; font-size: 38cqh; line-height: 1; } .tcard .tw { font-family: var(--font-ui); font-weight: 800; color: #1D2420; font-size: 5vh; font-size: min(24cqh, 15cqw); line-height: 1.05; overflow-wrap: anywhere; } .tcard .tw:only-child { font-size: min(36cqh, 17cqw); } .card .bigtext { font-size: min(clamp(60px, 12vh, 160px), 20vw); }
 .art.der { color: var(--der); } .art.die { color: var(--die); } .art.das { color: var(--das); }
 .answer { min-height: 1.3em; font-weight: 700; font-size: clamp(28px, 4.4vw, 64px); text-align: center; line-height: 1.1; text-wrap: balance; }
 .answer .sent { display: block; font-size: .5em; font-weight: 400; color: var(--ink-soft); margin-top: .3em; }
@@ -151,7 +151,7 @@ kbd { font-family: inherit; border: 1px solid var(--bar-line); border-bottom-wid
 .chip small { font-weight: 400; color: var(--ink-soft); }
 .chip[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
 .chip .sw { width: 14px; height: 14px; border-radius: 50%; background: var(--tc); }
-.teamnames { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 10px; }
+.teamnames { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; margin-top: 10px; }
 .teamnames label { display: flex; align-items: center; gap: 8px; }
 .teamnames input { width: 100%; min-width: 0; font: inherit; font-size: 16px; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--bar-line); background: var(--face); color: #1D2420; }
 .go { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
@@ -654,7 +654,7 @@ function wordHTML(it) {
   if (isArr(it)) return `${a(it.w[0])} ${esc(it.w[1])}`;
   return esc(it.w);
 }
-const picHTML = (it) => (it.i ? `<img src="${ICONS[it.i]}" alt="">` : `<span class="bigtext">${esc(it.t)}</span>`);
+const picHTML = (it) => { if (it.i) return `<img src="${ICONS[it.i]}" alt="">`; const m = /^(\S+)\s+(.+)$/u.exec(it.t || ""); if (/[A-Za-zÄÖÜäöüß]/.test(it.t || "")) return `<span class="tcard">${m && !/[A-Za-zÄÖÜäöüß]/.test(m[1]) ? `<span class="te">${esc(m[1])}</span><span class="tw">${esc(m[2])}</span>` : `<span class="tw">${esc(it.t)}</span>`}</span>`; return `<span class="bigtext">${esc(it.t)}</span>`; };
 function pool() {
   const ts = THEMES.filter((t) => S.themes.includes(t.id));
   return (ts.length ? ts : [THEMES[0]]).flatMap((t) => t.items.map((it) => ({ ...it, theme: t.id })));
@@ -794,40 +794,47 @@ const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8],
 const TT = { cells: [], items: [], p: [0, 1], turn: 0, win: null, open: -1, showSol: false };
 function ttNew() {
   const d = shuffle(pool().slice()); while (d.length < 9) d.push(...shuffle(pool().slice()));
-  TT.items = d.slice(0, 9); TT.cells = Array(9).fill(null); TT.win = null; TT.turn = rnd(2); TT.open = -1;
-  if (TT.p[0] >= S.teams) TT.p[0] = 0; if (TT.p[1] >= S.teams || TT.p[1] === TT.p[0]) TT.p[1] = TT.p[0] === 0 ? 1 : 0;
+  TT.items = d.slice(0, 9); TT.cells = Array(9).fill(null); TT.win = null; TT.turn = rnd(2); TT.open = -1; if (S.teams === 1) { TT.turn = 0; TT.p = [0, 1]; }
+  const nT = ttTeams().length; if (TT.p[0] >= nT) TT.p[0] = 0; if (TT.p[1] >= nT || TT.p[1] === TT.p[0]) TT.p[1] = TT.p[0] === 0 ? 1 : 0;
   ttDraw();
 }
 const SYM = ["X", "O"];
+const ttTeams = () => (S.teams > 1 ? teams() : [...teams(), { k: 1, name: "Lehrer", color: "#7A7F7C", virt: true }]);
 function ttDraw() {
-  const ts = teams(); const cur = TT.p[TT.turn];
+  const ts = ttTeams(); const cur = TT.p[TT.turn];
   const pickRow = (side) => `<div class="row">${ts.map((t) => `<button type="button" class="btn ${TT.p[side] === t.k ? "on" : ""}" style="${TT.p[side] === t.k ? `border-color:${t.color}` : ""}" data-act="tt-team" data-side="${side}" data-team="${t.k}" ${TT.p[1 - side] === t.k ? "disabled" : ""}>${esc(t.name)}</button>`).join("")}</div>`;
   $("main").innerHTML = `<div class="play"><div class="stagebox">
     <div class="turnbox">${TT.win ? (TT.win.draw ? "Unentschieden!" : `<span class="sym" style="--tc:${ts[TT.p[TT.win.side]].color}">${SYM[TT.win.side]}</span> ${esc(ts[TT.p[TT.win.side]].name)} gewinnt!`) : `<span class="sym" style="--tc:${ts[cur].color}">${SYM[TT.turn]}</span> ${esc(ts[cur].name)} wählt ein Feld`}</div>
     <div class="ttt">${TT.cells.map((c, i) => c === null ? `<button type="button" class="cell" data-act="tt-cell" data-i="${i}" ${TT.win ? "disabled" : ""}>${i + 1}</button>` : `<div class="cell ${c ? "o" : "x"} ${TT.win && TT.win.line && TT.win.line.includes(i) ? "winl" : ""}" style="--tc:${ts[TT.p[c]].color}">${SYM[c]}</div>`).join("")}</div></div>
     <aside class="ctrl"><div class="lbl">X spielt:</div>${pickRow(0)}<div class="lbl">O spielt:</div>${pickRow(1)}
     <button type="button" class="btn primary" data-act="tt-new">Neue Runde</button>
-    <div class="keys">Feld wählen: Zahl <kbd>1</kbd>–<kbd>9</kbd>. Hinter jedem Feld ist ein Bild. Wort <b>mit Artikel</b> richtig = Feld gehört dem Team. Falsch = das andere Team ist dran.<br>Sieg = 3 Punkte, unentschieden = 1 Punkt für beide.</div></aside></div>`;
+    <div class="keys">Feld wählen: Zahl <kbd>1</kbd>–<kbd>9</kbd>. Hinter jedem Feld ist ein Bild. Wort <b>mit Artikel</b> richtig = Feld gehört dem Team. Falsch = das andere Team ist dran.<br>Sieg = 3 Punkte, unentschieden = 1 Punkt für beide.${S.teams === 1 ? "<br><b>Ganze Klasse gegen Lehrer:</b> richtig = Feld für die Klasse (X), falsch = Feld für den Lehrer (O)." : ""}</div></aside></div>`;
 }
 function ttOpen(i) {
   if (TT.win || TT.cells[i] !== null) return; TT.open = i; TT.showSol = false;
-  const t = teams()[TT.p[TT.turn]]; const it = TT.items[i];
+  const t = ttTeams()[TT.p[TT.turn]]; const it = TT.items[i];
   openOverlay(`<div class="lvl" style="color:${t.color}">${SYM[TT.turn]} · ${esc(t.name)} · Feld ${i + 1}</div><div class="prompt">Was ist das? Mit Artikel!</div><div class="media"><div class="card">${picHTML(it)}</div></div><div class="answer sol" id="ovSol"></div>
     <div class="go" style="justify-content:center"><button type="button" class="ghost" data-act="ov-sol">Lösung zeigen</button><button type="button" class="bigbtn" data-act="tt-yes" style="background:var(--ok)">✓ Richtig</button><button type="button" class="bigbtn" data-act="tt-no" style="background:var(--bad)">✗ Falsch</button></div>
     <p class="hint"><kbd>Enter</kbd> Lösung · <kbd>J</kbd> richtig · <kbd>N</kbd> falsch</p>`);
 }
 function ttAnswer(ok) {
   const i = TT.open; if (i < 0) return; closeOverlay(); TT.open = -1;
+  if (S.teams === 1) { const side = ok ? 0 : 1; TT.cells[i] = side; const ln = LINES.find((l) => l.every((x) => TT.cells[x] === side));
+    if (ln) { TT.win = { side, line: ln }; ttDraw(); if (side === 0) award(0, 3, "Sieg! "); else toast("Der Lehrer gewinnt! 😎"); return; }
+    if (TT.cells.every((c) => c !== null)) { TT.win = { draw: true }; ttDraw(); S.scores[0] = (S.scores[0] || 0) + 1; save(); renderScores(); toast("Unentschieden: +1"); return; }
+    TT.turn = 0; ttDraw(); return; }
   if (ok) TT.cells[i] = TT.turn;
   const line = LINES.find((l) => l.every((x) => TT.cells[x] === TT.turn));
-  if (ok && line) { TT.win = { side: TT.turn, line }; ttDraw(); award(TT.p[TT.turn], 3, "Sieg! "); return; }
-  if (TT.cells.every((c) => c !== null)) { TT.win = { draw: true }; ttDraw(); S.scores[TT.p[0]] += 1; S.scores[TT.p[1]] += 1; save(); renderScores(); toast("Unentschieden: +1 für beide"); return; }
+  if (ok && line) { TT.win = { side: TT.turn, line }; ttDraw(); if (TT.p[TT.turn] < S.teams) award(TT.p[TT.turn], 3, "Sieg! "); else toast("Der Lehrer gewinnt! 😎"); return; }
+  if (TT.cells.every((c) => c !== null)) { TT.win = { draw: true }; ttDraw(); [TT.p[0], TT.p[1]].forEach((k) => { if (k < S.teams) S.scores[k] = (S.scores[k] || 0) + 1; }); save(); renderScores(); toast("Unentschieden: +1 für beide"); return; }
   TT.turn = 1 - TT.turn; ttDraw();
 }
 
 // ================= Spiel 4: Quizbrett =================
 const QB = { cols: [], open: null };
 const LV = ["Was ist das?", "der, die oder das?", "Was fehlt?", "Buchstabensalat", "Sag einen Satz!"];
+const QT = { perfekt: "Wie heißt das Perfekt?", praeteritum: "Wie heißt das Präteritum?" };
+const qOf = (it) => { if (it.t && /^\s*\d{1,2}[:.]\d{2}/.test(it.t)) return "Wie spät ist es?"; const th = it.theme || (THEMES.find((t) => t.items.includes(it)) || {}).id; if (QT[th]) return QT[th]; return LV[0]; };
 const LET = "A-Za-zÄÖÜäöüß";
 function gapRe(it) { const pw = plain(it).replace(/[^A-Za-zÄÖÜäöüß \-]/g, ""); return new RegExp("(^|[^" + LET + "])(" + pw + ")(?![" + LET + "])"); }
 const hasGap = (it) => !!it.s && !it.w2 && it.s !== plain(it) && gapRe(it).test(it.s);
@@ -839,7 +846,7 @@ function makeQ(lvl, it) {
   if (lvl === 2 && hasGap(it)) return { lvl, it, prompt: LV[2], media: `<div class="card" style="width:clamp(120px,14vw,200px)">${picHTML(it)}</div><div class="gap">${gapHTML(it, () => "<u></u>")}</div>`, sol: gapHTML(it, (w) => `<b>${esc(w)}</b>`) };
   if (lvl === 3 && /^[A-Za-zÄÖÜäöü]{3,12}$/.test(pw)) return { lvl, it, prompt: LV[3], media: `<div class="letters">${scramble(pw).map((c) => `<span>${esc(c)}</span>`).join("")}</div>`, sol: `${wordHTML(it)}<span class="sent">Jetzt buchstabieren: ${pw.toUpperCase().split("").join(" – ")}</span>` };
   if (lvl === 4 && it.s) return { lvl, it, prompt: LV[4], media: `<div class="card">${picHTML(it)}</div>`, sol: `<span class="sent" style="font-size:.45em">Zum Beispiel:</span>${esc(it.s)}` };
-  return { lvl: 0, it, prompt: it.t ? "Wie spät ist es?" : LV[0], media: `<div class="card">${picHTML(it)}</div>`, sol: wordHTML(it) };
+  return { lvl: 0, it, prompt: qOf(it), media: `<div class="card">${picHTML(it)}</div>`, sol: wordHTML(it) };
 }
 function qbNew() {
   let ts = THEMES.filter((t) => S.themes.includes(t.id)); if (!ts.length) ts = [THEMES[0]];
@@ -893,7 +900,7 @@ function kqAutoQs(n) {
   };
   const make = (type, it) => {
     const pw = plain(it);
-    if (type === 0) { const o = shuffle([it, ...others(it, 3)]); return { prompt: it.t ? "Wie spät ist es?" : "Was ist das?", media: `<div class="card">${picHTML(it)}</div>`, opts: o.map(wordHTML), right: o.indexOf(it) }; }
+    if (type === 0) { const o = shuffle([it, ...others(it, 3)]); return { prompt: qOf(it), media: `<div class="card">${picHTML(it)}</div>`, opts: o.map(wordHTML), right: o.indexOf(it) }; }
     if (type === 1 && it.i) { const o = shuffle([it, ...others(it, 3, true)]); if (o.length < 3) return null; return { prompt: `Wo ist: ${wordHTML(it)}?`, media: "", opts: o.map((x) => `<img src="${ICONS[x.i]}" alt="">`), right: o.indexOf(it) }; }
     if (type === 2 && isArr(it)) return { prompt: "der, die oder das?", media: `<div class="card">${picHTML(it)}</div><div class="qword">… ${esc(pw)}</div>`, opts: ["der", "die", "das"].map((a) => `<span class="art">${a}</span>`), right: ["der", "die", "das"].indexOf(it.w[0]) };
     if (type === 3 && hasGap(it)) { const o = shuffle([it, ...others(it, 3)]); return { prompt: `<span style="font-weight:400">Was fehlt?</span> ${gapHTML(it, () => "_____")}`, media: `<div class="card">${picHTML(it)}</div>`, opts: o.map((x) => esc(plain(x))), right: o.indexOf(it) }; }
@@ -1777,9 +1784,22 @@ function renderSettings() {
   const fs = GAMES.filter(([id]) => id !== "pause" && id !== "timer").map(([id, t]) => [t, S.themes.length ? fit(id) : { ok: false, why: "" }, id]);
   $("fitList").innerHTML = fs.map(([t, f, id]) => `<span class="${f.ok ? "y" : "n"}">${GICON[id]}${esc(t)}</span>`).join("");
   $("fitWhy").innerHTML = S.themes.length ? fs.filter(([, f]) => !f.ok && f.why).map(([t, f]) => `<b>${esc(t)}:</b> ${esc(f.why)}`).join("<br>") : "Bitte Themen wählen.";
-  $("teamChips").innerHTML = [2, 3, 4, 5, 6].map((n) => `<button type="button" class="chip" data-teams="${n}" aria-pressed="${S.teams === n}">${n}</button>`).join("");
+  $("teamChips").innerHTML = [1, 2, 3, 4, 5, 6].map((n) => `<button type="button" class="chip" data-teams="${n}" aria-pressed="${S.teams === n}">${n === 1 ? "1 · ganze Klasse" : n}</button>`).join("") + `<button type="button" class="chip" data-namegen="1" title="Zufällige Teamnamen">🎲 Namen würfeln</button><button type="button" class="chip" data-namereset="1" title="Zurück zu Tisch 1, Tisch 2 …">↺ Tisch 1, 2 …</button>`;
   $("teamNames").innerHTML = teams().map((t) => `<label><span class="chip" style="--tc:${t.color};padding:0;border:0"><span class="sw"></span></span><input id="tn${t.k}" value="${esc(t.name)}" maxlength="18"></label>`).join("");
   $("optColors").checked = S.colors;
+}
+// Teamnamen-Würfel: nur positive Adjektive + harmlose Tiere/Dinge. Bewusst keine Farben (politische Bedeutungen),
+// keine Wölfe/Adler/Raben o. Ä. (Symbole extremistischer Gruppen), nichts über Aussehen, Herkunft oder Körper.
+const TN_ADJ = ["Schnelle", "Clevere", "Coole", "Mutige", "Starke", "Fröhliche", "Schlaue", "Flinke", "Fleißige", "Kluge", "Lustige", "Wache", "Ruhige", "Freche"];
+const TN_NOUN = ["Füchse", "Pinguine", "Tiger", "Raketen", "Kometen", "Blitze", "Eulen", "Delfine", "Pandas", "Koalas", "Otter", "Löwen", "Bienen", "Sterne", "Igel", "Planeten", "Drachen", "Erdmännchen"];
+function teamNameGen(n) {
+  const out = [], adj = shuffle(TN_ADJ.slice()), noun = shuffle(TN_NOUN.slice());
+  for (let k = 0, a = 0, b = 0; out.length < n && b < noun.length * 2; b++) {
+    const x = `${adj[a % adj.length]} ${noun[b % noun.length]}`;
+    if (x.length <= 18 && !out.some((y) => y.split(" ")[1] === x.split(" ")[1])) { out.push(x); a++; }
+  }
+  while (out.length < n) out.push(`Tisch ${out.length + 1}`);
+  return out;
 }
 function readNames() { for (let k = 0; k < S.teams; k++) { const i = $("tn" + k); if (i) S.names[k] = i.value.trim() || `Tisch ${k + 1}`; } }
 $("settings").addEventListener("click", (e) => {
@@ -1787,7 +1807,9 @@ $("settings").addEventListener("click", (e) => {
   const k = e.target.closest("[data-kurs]"); if (k) { readNames(); S.kurs = k.dataset.kurs; S.themes = S.themes.filter((id) => inKurs(tKurse(id))); const p = curPack(); if (p && !(S.kurs === "alle" || p.kurs === S.kurs)) S.pack = null; renderSettings(); return; }
   const pk = e.target.closest("[data-pack]"); if (pk) { readNames(); const p = (KATALOG.pakete || []).find((x) => x.id === pk.dataset.pack);
     if (S.pack === p.id) { S.pack = null; } else { S.pack = p.id; S.themes = p.themen.slice(); if (p.quiz) KQ.src = p.quiz; if (S.kurs !== "alle") S.kurs = p.kurs; } renderSettings(); return; }
-  const n = e.target.closest("[data-teams]"); if (n) { readNames(); S.teams = +n.dataset.teams; renderSettings(); return; }
+  const n = e.target.closest("[data-teams]"); if (n) { readNames(); S.teams = +n.dataset.teams; if (S.teams === 1 && /^Tisch 1$/.test(S.names[0] || "")) S.names[0] = "Die Klasse"; renderSettings(); return; }
+  if (e.target.closest("[data-namegen]")) { const nm = teamNameGen(S.teams); nm.forEach((x, k) => S.names[k] = x); renderSettings(); return; }
+  if (e.target.closest("[data-namereset]")) { for (let k = 0; k < 6; k++) S.names[k] = S.teams === 1 && k === 0 ? "Die Klasse" : `Tisch ${k + 1}`; renderSettings(); return; }
   if (e.target.closest("[data-more]")) { readNames(); S.morePacks = !S.morePacks; renderSettings(); return; }
   if (e.target.closest("#btnZiel")) { $("btnSetOk").click(); showGame("ziel"); }
 });
